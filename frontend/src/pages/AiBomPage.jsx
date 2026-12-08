@@ -744,7 +744,7 @@ function CapabilitiesView({ refreshTick }) {
               render: (_, r) => (
                 <Space direction="vertical" size={4}>
                   <Tag color={r.mediated_approval_supported ? 'processing' : 'default'}>
-                    ASGP 代理审批：{r.mediated_approval_supported ? '支持' : '不支持'}
+                    Axivow 代理审批：{r.mediated_approval_supported ? '支持' : '不支持'}
                   </Tag>
                   <Tag color="warning">
                     Redact updatedInput：{r.product_id === 'codex' ? '不支持（显式禁用）' : '仅单测 · 真实产品未实测'}

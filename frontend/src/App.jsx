@@ -24,6 +24,7 @@ import {
   ExclamationCircleOutlined,
   EyeInvisibleOutlined,
   FileSearchOutlined,
+  HomeOutlined,
   LockOutlined,
   LogoutOutlined,
   NodeIndexOutlined,
@@ -33,6 +34,8 @@ import {
   UserOutlined,
 } from '@ant-design/icons';
 import { apiRequest, UnauthenticatedError } from './api';
+import BrandLogo from './components/BrandLogo';
+import LandingPage from './pages/LandingPage';
 import OverviewPage from './pages/OverviewPage';
 import AiBomPage from './pages/AiBomPage';
 import RuntimePage from './pages/RuntimePage';
@@ -42,16 +45,21 @@ import SystemPage from './pages/SystemPage';
 
 const { Sider, Content } = Layout;
 
+const LANDING_HASHES = new Set(['', 'top', 'demo', 'start', 'capabilities', 'architecture', 'showcase']);
+
 const HASH_ALIAS = {
+  console: 'overview',
   runtime: 'executions',
   policy: 'policies',
   scan: 'scans',
 };
 
-function readInitialNav() {
+function parseRoute() {
   const raw = window.location.hash.replace(/^#/, '').trim();
-  if (!raw) return 'overview';
-  return HASH_ALIAS[raw] || raw;
+  if (LANDING_HASHES.has(raw)) {
+    return { view: 'landing', section: raw || null, page: 'overview' };
+  }
+  return { view: 'console', section: null, page: HASH_ALIAS[raw] || raw };
 }
 
 const MENU_ITEMS = [
@@ -63,7 +71,7 @@ const MENU_ITEMS = [
     children: [
       { key: 'endpoints', icon: <DesktopOutlined />, label: '终端与注册' },
       { key: 'assets', icon: <AppstoreOutlined />, label: '资产台账' },
-      { key: 'capabilities', icon: <ApiOutlined />, label: '产品能力矩阵' },
+      { key: 'agent-capabilities', icon: <ApiOutlined />, label: '产品能力矩阵' },
     ],
   },
   {
@@ -109,7 +117,7 @@ const MENU_ITEMS = [
 export default function App() {
   const [user, setUser] = useState(null);
   const [checking, setChecking] = useState(true);
-  const [activeKey, setActiveKey] = useState(readInitialNav);
+  const [route, setRoute] = useState(parseRoute);
   const [scanIdParam, setScanIdParam] = useState(null);
   const [refreshTick, setRefreshTick] = useState(0);
   const [sseConnected, setSseConnected] = useState(false);
@@ -131,9 +139,23 @@ export default function App() {
     checkSession();
   }, []);
 
-  // Auto refresh every 60s + SSE live sync
   useEffect(() => {
-    if (!user || user.must_change_password) return;
+    const onHash = () => setRoute(parseRoute());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  useEffect(() => {
+    if (route.view === 'landing' && route.section && route.section !== 'top' && route.section !== 'showcase') {
+      setTimeout(() => {
+        const el = document.getElementById(route.section);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    }
+  }, [route]);
+
+  useEffect(() => {
+    if (route.view !== 'console' || !user || user.must_change_password) return;
     const timer = setInterval(() => setRefreshTick((t) => t + 1), 60000);
     let es;
     try {
@@ -148,18 +170,17 @@ export default function App() {
       clearInterval(timer);
       if (es) es.close();
     };
-  }, [user]);
+  }, [route.view, user]);
 
-  useEffect(() => {
-    const onHash = () => setActiveKey(readInitialNav());
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
-
-  const navigate = (key, params = {}) => {
-    setActiveKey(key);
+  const navigateConsole = (key = 'overview', params = {}) => {
     if (params.scanId) setScanIdParam(params.scanId);
     window.location.hash = `#${key}`;
+    setRoute({ view: 'console', section: null, page: HASH_ALIAS[key] || key });
+  };
+
+  const navigateLanding = (section = '') => {
+    window.location.hash = section ? `#${section}` : '';
+    setRoute({ view: 'landing', section: section || null, page: 'overview' });
   };
 
   const handleLogin = async (vals) => {
@@ -172,7 +193,7 @@ export default function App() {
         role: res.role,
         must_change_password: Boolean(res.must_change_password),
       });
-      message.success('已登录 ASGP 控制面');
+      message.success('已登录 Axivow 控制面');
     } catch (e) {
       message.error(e.message || '登录失败');
     } finally {
@@ -209,25 +230,32 @@ export default function App() {
   };
 
   const renderPage = () => {
-    if (activeKey === 'overview') {
-      return <OverviewPage onNavigate={navigate} refreshTick={refreshTick} sseConnected={sseConnected} />;
+    const k = route.page;
+    if (k === 'overview') {
+      return <OverviewPage onNavigate={navigateConsole} refreshTick={refreshTick} sseConnected={sseConnected} />;
     }
-    if (['endpoints', 'assets', 'capabilities'].includes(activeKey)) {
-      return <AiBomPage mode={activeKey} user={user} refreshTick={refreshTick} />;
+    if (k === 'endpoints' || k === 'assets' || k === 'agent-capabilities') {
+      return (
+        <AiBomPage
+          mode={k === 'agent-capabilities' ? 'capabilities' : k}
+          user={user}
+          refreshTick={refreshTick}
+        />
+      );
     }
-    if (['runtime-alerts', 'shadow-dlp', 'executions'].includes(activeKey)) {
-      return <RuntimePage mode={activeKey} user={user} refreshTick={refreshTick} />;
+    if (['runtime-alerts', 'shadow-dlp', 'executions'].includes(k)) {
+      return <RuntimePage mode={k} user={user} refreshTick={refreshTick} />;
     }
-    if (['scans', 'engines'].includes(activeKey)) {
-      return <ScanningPage mode={activeKey} user={user} refreshTick={refreshTick} initialScanId={scanIdParam} />;
+    if (['scans', 'engines'].includes(k)) {
+      return <ScanningPage mode={k} user={user} refreshTick={refreshTick} initialScanId={scanIdParam} />;
     }
-    if (['policies', 'admissions', 'incidents'].includes(activeKey)) {
-      return <GovernancePage mode={activeKey} user={user} refreshTick={refreshTick} />;
+    if (['policies', 'admissions', 'incidents'].includes(k)) {
+      return <GovernancePage mode={k} user={user} refreshTick={refreshTick} />;
     }
-    if (['audit', 'system'].includes(activeKey)) {
-      return <SystemPage mode={activeKey} user={user} refreshTick={refreshTick} />;
+    if (['audit', 'system'].includes(k)) {
+      return <SystemPage mode={k} user={user} refreshTick={refreshTick} />;
     }
-    return <OverviewPage onNavigate={navigate} refreshTick={refreshTick} sseConnected={sseConnected} />;
+    return <OverviewPage onNavigate={navigateConsole} refreshTick={refreshTick} sseConnected={sseConnected} />;
   };
 
   return (
@@ -246,30 +274,34 @@ export default function App() {
         },
       }}
     >
-      {checking ? null : !user ? (
+      {route.view === 'landing' ? (
+        <LandingPage onEnterConsole={navigateConsole} isAuthenticated={Boolean(user)} />
+      ) : checking ? null : !user ? (
         <div className="login-shell">
           <div className="login-hero">
             <div>
-              <Space align="center" size={12}>
-                <div className="asgp-brand-mark" style={{ width: 34, height: 34, fontSize: 15 }}>
-                  A
-                </div>
-                <span style={{ fontSize: 20, fontWeight: 700, letterSpacing: '-0.02em' }}>ASGP</span>
-              </Space>
+              <div style={{ cursor: 'pointer' }} onClick={() => navigateLanding()}>
+                <BrandLogo size={34} dark subtitle="AI Security Platform" />
+              </div>
               <div
                 className="mono"
                 style={{ marginTop: 48, fontSize: 12, color: '#2fd4b5', letterSpacing: '0.08em' }}
               >
-                ● ASGP // AGENT SECURITY GOVERNANCE PLATFORM
+                ● AXIVOW // SELF-HOSTED AI SECURITY PLATFORM
               </div>
               <h1 style={{ fontSize: 38, fontWeight: 700, lineHeight: 1.2, margin: '18px 0 18px', color: '#ffffff' }}>
-                用 OS 层证据建立归属，
+                让 AI 放手去做，
                 <br />
-                让 AI 风险可见、可控、可追溯。
+                让风险止步于前。
               </h1>
               <p style={{ fontSize: 15, color: '#9fb0cd', maxWidth: 480, lineHeight: 1.7 }}>
-                面向企业 AI Agent CLI 的自托管端-云协同安全治理平台：统一覆盖发现、检测、防护与治理四段闭环，无证据不归因，默认 fail-closed。
+                自托管企业级 AI Agent 安全治理平台：统一覆盖发现、检测、防护与治理四段闭环，用 OS 层证据建立行为归属，无证据不归因，默认 fail-closed。
               </p>
+              <div style={{ marginTop: 22 }}>
+                <button type="button" className="landing-ghost-btn" onClick={() => navigateLanding('demo')}>
+                  <HomeOutlined /> 返回产品展示页（#demo）
+                </button>
+              </div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14, borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 18 }}>
               {[
@@ -292,7 +324,7 @@ export default function App() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>
                 <div className="page-icon-box"><SafetyCertificateOutlined /></div>
                 <div>
-                  <div style={{ fontSize: 18, fontWeight: 700, color: '#0a1733' }}>登录 ASGP 控制台</div>
+                  <div style={{ fontSize: 18, fontWeight: 700, color: '#0a1733' }}>登录 Axivow 控制台</div>
                   <div style={{ fontSize: 12, color: '#8a97ad' }}>所有判定与审计数据留存在自有控制面</div>
                 </div>
               </div>
@@ -312,28 +344,31 @@ export default function App() {
         </div>
       ) : (
         <Layout className="asgp-layout">
-          <Sider width={228} theme="light" className="asgp-sider" breakpoint="lg" collapsedWidth={64}>
-            <div className="asgp-brand" onClick={() => navigate('overview')}>
-              <div className="asgp-brand-mark">A</div>
-              <div>
-                <div className="asgp-brand-title">ASGP</div>
-                <div className="asgp-brand-sub">AI Security Console</div>
-              </div>
+          <Sider width={232} theme="light" className="asgp-sider" breakpoint="lg" collapsedWidth={64}>
+            <div className="asgp-brand" onClick={() => navigateConsole('overview')}>
+              <BrandLogo size={28} subtitle="AI Security Console" />
             </div>
             <div className="asgp-menu-scroll">
               <Menu
                 mode="inline"
                 className="asgp-menu"
-                selectedKeys={[activeKey]}
+                selectedKeys={[route.page]}
                 defaultOpenKeys={['group-aibom', 'group-runtime', 'group-scan', 'group-protect', 'group-system']}
                 items={MENU_ITEMS}
-                onClick={({ key }) => navigate(key)}
+                onClick={({ key }) => navigateConsole(key)}
               />
             </div>
             <div className="asgp-sider-footer">
-              <div className="asgp-selfhosted-badge">
-                <span className="live-dot" />
-                <span>自托管控制面</span>
+              <div className="asgp-selfhosted-badge" style={{ justifyContent: 'space-between' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <span className="live-dot" /> 自托管控制面
+                </span>
+                <a
+                  onClick={() => navigateLanding('demo')}
+                  style={{ fontSize: 11, color: '#3d3bf3', cursor: 'pointer' }}
+                >
+                  展示页
+                </a>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Space size={6}>
@@ -350,12 +385,7 @@ export default function App() {
           <Layout style={{ background: '#f4f6fa' }}>
             <Content className="asgp-main">
               {user.must_change_password ? (
-                <Modal
-                  open
-                  closable={false}
-                  footer={null}
-                  title="首次登录必须修改初始口令"
-                >
+                <Modal open closable={false} footer={null} title="首次登录必须修改初始口令">
                   <Alert
                     type="warning"
                     showIcon

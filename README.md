@@ -1,4 +1,4 @@
-# ASGP · Agent Security Governance Platform
+# Axivow · 自托管 AI Agent 安全治理平台
 
 > 面向 AI Agent CLI 的端-云协同安全治理平台：**发现 → 检测 → 防护 → 治理**四段闭环，核心原则是**用 OS 层证据建立 Agent 行为归属，没有证据就留空**（不按时间最近硬连）。
 >
@@ -21,6 +21,11 @@
 - **[项目总览](docs/PROJECT-OVERVIEW.md)** — 核心思想、关键实测指标与答辩口径
 - **[交接与运维手册](docs/HANDOFF.md)** — 拓扑、测试命令与实机排查说明
 - **[P2 与企业化补强验收记录](docs/acceptance/2026-11-14-p2-lineage-push-and-benchmarks.md)** — 逐项验证数据、Wilson 95% 置信区间与测试基线
+
+## 品牌与入口说明
+
+- **产品品牌**：**Axivow**（开源、自托管 AI Agent 安全治理平台；为保证端侧采集器与 511 项自动化测试零中断，底层既有目录/服务名如 `asgp-control-plane`、`~/.asgp` 与代码内部常量保持兼容不变）。
+- **页面路由**：`/` 及 `/#demo`、/#start、/#capabilities、/#architecture 为对外交互式产品展示页；点击「进入控制台」或访问 `/#overview`、/#runtime、/#policies 直达受鉴权保护的真实控制台。
 
 ## 前端控制台与构建
 

@@ -1,6 +1,6 @@
 > **架构与验证边界更新（2026-12-08）：**四段式企业化设计、三态响应、端点自保护、Ed25519 签名规则包、一次性注册码与规则级灰度状态机及明确边界见 [企业化设计说明](ENTERPRISE-DESIGN.md)。
 
-# ASGP · Agent Security Governance Platform
+# Axivow · AI Agent Security Governance Platform
 
 > 一句话：把「Agent 装了哪些东西」「这些东西会不会害人」「真正执行时干了什么」
 > 「出事之后谁按什么规则处置」这四件事，用**一条可审计的证据链**连起来。
