@@ -1,6 +1,6 @@
-# ASGP 安全治理领域
+# Axivow 安全治理领域
 
-本词汇表描述 ASGP 如何表示 Agent 资产、安全证据、运行行为和治理处置。术语用于跨 Agent 产品、扫描器和运行时采集器保持一致。
+本词汇表描述 Axivow 如何表示 Agent 资产、安全证据、运行行为和治理处置。术语用于跨 Agent 产品、扫描器和运行时采集器保持一致。
 
 ## 资产与检测
 
@@ -76,7 +76,7 @@ _Avoid_: 只生成扫描报告
 **Incident（安全事件工单）**：供分析员调查和处置的一组 Finding、Runtime Event 与 Attribution，不等同于单条告警。
 _Avoid_: Finding、原始事件流
 
-**Detector Adapter（检测器适配器）**：把某个上游检测器的输入、版本、运行模式和原始输出接入 ASGP 统一契约的边界组件。
+**Detector Adapter（检测器适配器）**：把某个上游检测器的输入、版本、运行模式和原始输出接入 Axivow 统一契约的边界组件。
 _Avoid_: 复制一份上游规则库
 
 **Model Provider Profile（模型供应商配置）**：描述供应商、基础地址、模型 ID、协议类型和密钥引用的配置，不包含明文密钥。

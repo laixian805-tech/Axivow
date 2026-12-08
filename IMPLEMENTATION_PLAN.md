@@ -1,4 +1,4 @@
-# ASGP 实施计划与验收标准
+# Axivow 实施计划与验收标准
 
 **目标：** 按依赖顺序把扫描器集成原型演进为 Agent 安全治理平台。每个阶段可单独部署、验收和回滚；未实现的功能不得在 UI、API 或演示中标记为完成。
 
@@ -7,7 +7,7 @@
 **范围**
 
 - 建立模块化单体代码骨架：`api/`、`domain/`、`services/`、`adapters/`、`detectors/`、`collectors/`、`policies/`、`storage/`、`workers/`。
-- 把 ASGP 的 Asset、Finding、DetectorRun、ProviderProfile Schema 固定为 Pydantic 和 JSON Schema 契约。
+- 把 Axivow 的 Asset、Finding、DetectorRun、ProviderProfile Schema 固定为 Pydantic 和 JSON Schema 契约。
 - 将当前 `scans/findings` 原型迁移为 DetectorRun/RawReport/标准 Finding，保留上游版本、规则 ID、raw report 和 fingerprint。
 - 通过 Detector Adapter 运行 SkillSpector、Cisco MCP Scanner、A.I.G Skill/MCP Scanner、Snyk Agent Scan；每个 CLI 子进程有超时、输出限制和最低权限。
 - StepFun 设为主用 Provider；保留讯飞候选；明确区分 Codex Responses 与 A.I.G Chat Completions profile。Probe 失败的 provider 不进入默认路由。
@@ -92,7 +92,7 @@ S1–S7 主链路已实现并在测试机接入两产品，证据见 [P1 实测�
 
 ## 本轮修复与 P2/P3 启动状态（2026-11-11）
 
-用户要求修复未通过项并启动 P2/P3。P1 新增绑定设备/调用/参数哈希的 ASGP 控制面审批，Codex 和 Claude 的批准、拒绝、超时均有真实执行证据；原生 Codex ask 仍不支持，不修改历史验收事实。
+用户要求修复未通过项并启动 P2/P3。P1 新增绑定设备/调用/参数哈希的 Axivow 控制面审批，Codex 和 Claude 的批准、拒绝、超时均有真实执行证据；原生 Codex ask 仍不支持，不修改历史验收事实。
 
 P2 第一片已实现 Audit 采集、持久游标/队列、候选归因、主机事件及时间线查询，真实进程/文件/回环网络探针已连通；长期覆盖/丢失/性能与磁盘基准未验收。P3 第一片已实现风险/策略、审批、准入检查/批准与 Incident/复测证据状态机；实际安装事务和完整运营闭环未实现。
 

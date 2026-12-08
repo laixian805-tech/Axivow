@@ -1,4 +1,4 @@
-# ASGP API 契约草案
+# Axivow API 契约草案
 
 **状态：P0 原型 API + P1 执行上下文 + 资产台账/治理接口已实现；其余为目标契约。** `/api/v1/products`、executions/intents/runtime-events/timeline、assets/asset-instances/asset-releases 已落地，`/api/v1/assets/inventory` 等目标端点仍未实现。当前原型端点列在文末。
 
@@ -75,7 +75,7 @@
 
 用配置的密钥执行非敏感连通性/能力探测。响应只包含成功、延迟、协议和通过的 capability，不回显请求密钥或完整响应正文。Candidate 在 Probe 和能力验收通过前不进入默认路由。
 
-**传输协议必须显式声明。** 当前 Codex 配置中的 StepFun/讯飞 profile 使用 Responses wire API；A.I.G 扫描 CLI 使用 Chat Completions。ASGP 的 provider adapter 要按 `wire_api` 选择协议，不能将 Responses 基础地址直接传给 Chat Completions 客户端。
+**传输协议必须显式声明。** 当前 Codex 配置中的 StepFun/讯飞 profile 使用 Responses wire API；A.I.G 扫描 CLI 使用 Chat Completions。Axivow 的 provider adapter 要按 `wire_api` 选择协议，不能将 Responses 基础地址直接传给 Chat Completions 客户端。
 
 供应商密钥优先来自 `STEPFUN_API_KEY`、`XUNFEI_API_PASSWORD` 等 Secret 环境变量；未覆盖时可从 Codex `config.toml` 对应 provider 的 Authorization Bearer header 在内存读取。密钥不会回传、写入数据库、报告、日志或 CLI argv。A.I.G 扫描 CLI 只接受 Chat Completions；讯飞候选必须通过对应的 Chat Completions endpoint/model 验收，不能把 Responses profile 直接当作扫描器接口。
 
@@ -262,7 +262,7 @@ Timeline 永久显式列出 sections_pending；P1 当时 attribution/finding/pol
 
 | 视图 | 数据与操作 |
 | --- | --- |
-| 资产中心 | `GET /api/v1/products` 能力矩阵（按版本展示事件观测等级、每类 Hook 能力、ASGP 审批可用性）+ `GET /api/v1/executions` 的主机/执行聚合 + `GET /api/v1/assets` 台账（登记表单、筛选、追踪视图），见 §11 |
+| 资产中心 | `GET /api/v1/products` 能力矩阵（按版本展示事件观测等级、每类 Hook 能力、Axivow 审批可用性）+ `GET /api/v1/executions` 的主机/执行聚合 + `GET /api/v1/assets` 台账（登记表单、筛选、追踪视图），见 §11 |
 | 检测中心 | `/api/scans`、`/api/scans/{id}` 的归一化发现项；可作为风险评估证据 |
 | 风险与策略 | 创建风险评估（finding_ids / event_ids / 声明 exposure）、`policies/evaluate`、活跃版本与版本列表、草稿创建与原子激活 |
 | 准入安装 | `admissions/check` 创建；按状态给出 批准 / 暂存（需填 inbound 下相对路径）/ 提交 / 校验 / 复核 / 回滚 按钮 |

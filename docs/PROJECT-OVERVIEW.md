@@ -103,7 +103,7 @@ flowchart LR
     product --> hook --> outbox
     collector --> outbox
   end
-  subgraph control[ASGP 控制面]
+  subgraph control[Axivow 控制面]
     api[REST API]
     det[检测器调度]
     attr[归因服务]
@@ -224,7 +224,7 @@ check → approve → stage → commit → verify → reconcile
 
 你在做的横向评测（微步 AIDR / 飞书 AISentry / 阿里 SASE）正好是这个项目的参照系：
 
-| 维度 | 商业产品通常做法 | ASGP 的做法 |
+| 维度 | 商业产品通常做法 | Axivow 的做法 |
 | --- | --- | --- |
 | 检测 | 自家引擎 + 情报，结果不透明 | 多引擎适配器，保留原始报告与规则 ID，可复核 |
 | 阻断 | 网关侧统一策略 | 按产品/版本声明能力，没验证就只观察 |

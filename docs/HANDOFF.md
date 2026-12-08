@@ -8,7 +8,7 @@
 
 不是通用 EDR，不是模型护栏。核心创新只有一条：**用 OS 层证据为 Agent 的行为建立归属，且在没有证据时留空**——市面上多数产品按"时间最近"硬连，那是猜。
 
-代码在服务器 `43.139.77.64:/root/agent-security-fusion-platform`，仓库分支 `asgp`。
+代码在服务器 `43.139.77.64:/root/agent-security-fusion-platform`，仓库地址 `https://github.com/laixian805-tech/Axivow`（分支 `asgp`）。
 
 ## 2. 五分钟上手
 

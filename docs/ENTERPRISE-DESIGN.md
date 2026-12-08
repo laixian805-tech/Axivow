@@ -1,5 +1,7 @@
 # Axivow 企业化设计说明（设计目标 vs 已验证范围）
 
+> 仓库地址：[https://github.com/laixian805-tech/Axivow](https://github.com/laixian805-tech/Axivow)
+
 > **品牌重命名兼容说明（2026-12-08）**：产品品牌、原创几何 Logo、产品展示页（`/` 与 `/#demo`）与 React + Ant Design 控制台已全面统一为 **Axivow**；底层既有目录 `~/.asgp`、systemd 单元 `asgp-control-plane` 与代码内部符号保持原名以维持 511 项回归零中断。
 >
 > 本文只描述**我们仓库里真实存在的代码与测试**。"设计目标"表示架构按企业形态预留了位置，
@@ -38,7 +40,7 @@
 
 `endpoint/selfprotect.py`：命令文本同时含受保护标记（`/.asgp`、`asgp-audit-collector`、`asgp-endpoint-flush`、audit 规则文件）与破坏性动词（rm / mv / chmod / kill / `systemctl stop` / `sed -i` / 重定向写入等），或写入类工具的目标路径落在标记内，则：
 
-- `fail_mode=deny`：拒绝，原因 `ASGP self-protection: ...`
+- `fail_mode=deny`：拒绝，原因 `Axivow self-protection: ...`
 - 观测模式：不拦截，在摘要里记 `shadow_would_block` + `rule_id=asgp-self-protect`
 - `self_protect=false` 可关闭
 

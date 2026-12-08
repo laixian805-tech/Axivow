@@ -11,7 +11,7 @@ import {
 } from '@ant-design/icons';
 import BrandLogo from '../components/BrandLogo';
 
-const GITHUB_URL = 'https://github.com/laixian805-tech/llm-security-guardrail-platform';
+const GITHUB_URL = 'https://github.com/laixian805-tech/Axivow';
 
 const WALKTHROUGH_STEPS = [
   {
@@ -613,7 +613,7 @@ export default function LandingPage({ onEnterConsole, isAuthenticated }) {
               <div className="mono qs-step">STEP 01</div>
               <h3>运行全量回归测试</h3>
               <p>无需外部云依赖即可一键复现全部 511 项单元测试、契约校验与硬编码扫描。</p>
-              <pre className="qs-code">{`git clone ${GITHUB_URL}.git\ncd llm-security-guardrail-platform\n./scripts/test.sh`}</pre>
+              <pre className="qs-code">{`git clone ${GITHUB_URL}.git\ncd Axivow\n./scripts/test.sh`}</pre>
             </div>
             <div className="qs-card">
               <div className="mono qs-step">STEP 02</div>

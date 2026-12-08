@@ -1,6 +1,6 @@
-> P2/P3 首片更新：新增 `approval.py`（绑定调用/参数哈希的 ASGP 审批）、`audit.py`（测试 UID Linux Audit 采集）。真实批准/拒绝/超时和运行事件证据见 [本轮报告](../docs/acceptance/2026-11-11-p23-start.md)。Codex 原生 ask 仍不支持；明确启用平台审批后可等待操作员结果，否则继续保守拒绝。
+> P2/P3 首片更新：新增 `approval.py`（绑定调用/参数哈希的 Axivow 审批）、`audit.py`（测试 UID Linux Audit 采集）。真实批准/拒绝/超时和运行事件证据见 [本轮报告](../docs/acceptance/2026-11-11-p23-start.md)。Codex 原生 ask 仍不支持；明确启用平台审批后可等待操作员结果，否则继续保守拒绝。
 
-# ASGP endpoint
+# Axivow Endpoint Agent
 
 Python 3.10+，仅标准库。测试机真实接入 Claude Code 2.1.152 与 Codex 0.166.0；端侧依赖与控制面分开部署，不导入 backend。
 

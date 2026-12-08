@@ -1,4 +1,4 @@
-# ASGP 核心数据模型
+# Axivow 核心数据模型
 
 **状态：目标模型及阶段实现说明。** P0 已实现 DetectorRun/RawReport/Finding、身份/审计/保留；P1 已实现 Execution/Intent/RuntimeEvent，SQLite schema v5。资产注册关系、EventAttribution、PolicyDecision、EnforcementEvidence、Admission 和 Incident 仍属目标模型，不能由此文推导为已实现。
 
@@ -43,7 +43,7 @@ StepFun 是默认 primary，讯飞星火是 candidate。Codex 的 Responses prof
 
 | 字段 | 含义 |
 | --- | --- |
-| `asset_id` | ASGP 逻辑资产 ID |
+| `asset_id` | Axivow 逻辑资产 ID |
 | `asset_type` | 资产类型 |
 | `canonical_name` | 规范名称 |
 | `product` | Claude Code、Codex 等 Agent 产品 |
@@ -68,7 +68,7 @@ StepFun 是默认 primary，讯飞星火是 candidate。Codex 的 Responses prof
 | `asset_id` / `instance_id` | 关联逻辑资产/实例；无法关联时为空 |
 | `execution_id` | 运行时 Finding 的可选执行上下文 |
 | `detector_id` / `detector_version` | 产生结果的引擎及版本 |
-| `rule_id` / `upstream_rule_id` | ASGP 规则 ID 和上游规则 ID |
+| `rule_id` / `upstream_rule_id` | Axivow 规则 ID 和上游规则 ID |
 | `severity` | 潜在影响等级；保留上游原始等级映射 |
 | `confidence` | 证据支持此 Finding 的置信度，与 severity 分开 |
 | `evidence_refs` | 证据引用，不在列表页复制敏感正文 |
@@ -132,4 +132,4 @@ Intent 与 RuntimeEvent 之间的证据关联记录：`attribution_id`、`intent
 
 新增 EventAttribution、RiskAssessment、PolicyDecision、Admission、Incident/IncidentEvidence、ApprovalRequest 和治理流转历史。候选归因不修改 RuntimeEvent 的原始 execution_id；没有证据时保持未归因，冲突不能强选。风险三个维度独立，策略决定与实际执行分开。
 
-ApprovalRequest 绑定 device/product/version/session/tool_call_id 和参数哈希，状态 pending → approved/denied/expired，不允许最终决定逆转。它是 ASGP 审批，不修改产品原生能力定义。Admission 当前只有检查与批准，安装器未接通前不允许 stage/commit/verify 声明。Incident 的真实风险关闭必须附有匹配检测器/目标、工单开启后的 clean DetectorRun，客户端 retest_passed 布尔值不能代替证据。
+ApprovalRequest 绑定 device/product/version/session/tool_call_id 和参数哈希，状态 pending → approved/denied/expired，不允许最终决定逆转。它是 Axivow 审批，不修改产品原生能力定义。Admission 当前只有检查与批准，安装器未接通前不允许 stage/commit/verify 声明。Incident 的真实风险关闭必须附有匹配检测器/目标、工单开启后的 clean DetectorRun，客户端 retest_passed 布尔值不能代替证据。

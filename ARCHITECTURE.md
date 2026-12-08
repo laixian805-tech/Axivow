@@ -1,12 +1,12 @@
-# ASGP 总体架构
+# Axivow 总体架构
 
 **状态：目标架构草案 v0.1**  
-**产品：ASGP — Agent Security Governance Platform**  
-**当前代码：P0/P1 基础、ASGP 调用审批和 P2/P3 第一片（Audit、候选归因、风险/策略/Incident）。真实安装事务及完整治理仍未交付；本文包含目标系统设计，当前状态以 README 和验收报告为准。**
+**产品：Axivow（早期内部代号 ASGP） — AI Agent Security Governance Platform**  
+**当前代码：P0/P1 基础、Axivow 调用审批和 P2/P3 第一片（Audit、候选归因、风险/策略/Incident）。真实安装事务及完整治理仍未交付；本文包含目标系统设计，当前状态以 README 和验收报告为准。**
 
 ## 1. 平台定义
 
-ASGP 是一个以 **Agent 运行时安全**为核心、以**检测能力复用**为基础、以**行为归因和治理闭环**为差异化能力的独立平台。
+Axivow 是一个以 **Agent 运行时安全**为核心、以**检测能力复用**为基础、以**行为归因和治理闭环**为差异化能力的独立平台。
 
 平台要能回答四个问题：
 
@@ -45,7 +45,7 @@ flowchart LR
     collector --> outbox
   end
 
-  subgraph control[ASGP 控制面 · 模块化单体]
+  subgraph control[Axivow 控制面 · 模块化单体]
     api[FastAPI / REST API]
     assets[Asset Registry]
     detectors[Detector Manager / Worker]
@@ -88,7 +88,7 @@ Hook 的同步接口与 Collector 的批量上传接口是不同路径：前者�
 
 ## 5. 控制面模块
 
-ASGP V1 采用**模块化单体**，先不拆微服务。模块边界如下：
+Axivow V1 采用**模块化单体**，先不拆微服务。模块边界如下：
 
 | 模块 | 所有权与职责 |
 | --- | --- |
@@ -117,16 +117,16 @@ ASGP V1 采用**模块化单体**，先不拆微服务。模块边界如下：
 - `normalize(raw_output)`：转为 Finding 列表，保留 upstream rule ID 和原始证据引用。
 - `version()`：返回引擎及规则包版本。
 
-ASGP 复用 SkillSpector、A.I.G Skill/MCP 扫描、Snyk Agent Scan 和 Cisco MCP Scanner；A.I.G 完整平台的纳入决策见 [A.I.G 复用评审](docs/aig-platform-review.zh-CN.md)。
+Axivow 复用 SkillSpector、A.I.G Skill/MCP 扫描、Snyk Agent Scan 和 Cisco MCP Scanner；A.I.G 完整平台的纳入决策见 [A.I.G 复用评审](docs/aig-platform-review.zh-CN.md)。
 
 ### 6.2 Model Provider Adapter
 
-ASGP 有自己的 REST API；StepFun/讯飞是 **模型供应商 API**，不是 ASGP 管理 API。
+Axivow 有自己的 REST API；StepFun/讯飞是 **模型供应商 API**，不是 Axivow 管理 API。
 
 模型调用经 `ModelProvider` 接口路由，配置包含 `provider_id`、`base_url`、`wire_api`、`model_id`、Secret 引用和已验证 capability。当前策略为 StepFun primary、讯飞 candidate：
 
 - 当前 Codex 配置中的 StepFun `wire_api=responses`，base URL 为 `https://api.stepfun.com/step_plan/v1`。
-- 当前 Codex 配置中的 `xunfei` profile 也是 Responses，base URL 为 `https://maas-api.cn-huabei-1.xf-yun.com/v1`；ASGP 保留为候选，不默认路由。
+- 当前 Codex 配置中的 `xunfei` profile 也是 Responses，base URL 为 `https://maas-api.cn-huabei-1.xf-yun.com/v1`；Axivow 保留为候选，不默认路由。
 - 旧平台代码 `OpenAICompatibleModelProvider` 使用 Chat Completions；A.I.G 扫描 CLI 也使用 Chat Completions。因此 StepFun Responses profile 和 StepFun Chat Completions profile 必须分开配置。
 - 当前扫描器 profile 由 `STEPFUN_API_KEY`、`STEPFUN_CHAT_BASE_URL`、`STEPFUN_MODEL` 配置；未设显式环境变量时，原型会从 Codex `config.toml` 对应 provider 的 `http_headers.Authorization` 在内存读取 Bearer 值。讯飞扫描器 profile 同样支持 `XUNFEI_API_PASSWORD`、`XUNFEI_CHAT_BASE_URL`、`XUNFEI_MODEL` 覆盖或对应 Codex provider header。密钥只进入指定子进程环境，不进入 API 响应、argv、SQLite 或日志。
 - 讯飞 profile 通过 Chat Completions Probe 和能力验收后才能切换；Codex Responses profile 不自动代表扫描器兼容。
@@ -139,7 +139,7 @@ LLM 可产生语义 Finding、摘要和分析员建议；确定性 Policy Engine
 
 ### 7.1 Agent Product Adapter
 
-首批产品为 Claude Code 与 Codex。每个 Adapter 绑定产品版本，映射 SessionStart/End、PreToolUse/PostToolUse 等实际协议到 ASGP Execution/Intent，并提供能力声明。参数和会话正文在端点先脱敏；默认只上传工具、调用 ID、哈希、状态和必要摘要。
+首批产品为 Claude Code 与 Codex。每个 Adapter 绑定产品版本，映射 SessionStart/End、PreToolUse/PostToolUse 等实际协议到 Axivow Execution/Intent，并提供能力声明。参数和会话正文在端点先脱敏；默认只上传工具、调用 ID、哈希、状态和必要摘要。
 
 ### 7.2 Runtime Collector
 
@@ -188,10 +188,10 @@ V1 不引入 Kafka、Redis、Neo4j。先用关系表和递归查询表达事件�
 
 - 当前控制面监听 `127.0.0.1:8000`，已实现登录、RBAC 和独立设备令牌认证；测试机经 SSH 加密隧道上报。公网生产接入仍需 HTTPS 和部署侧收敛。
 - Python venv 只隔离依赖，不是 OS sandbox。扫描 Worker 后续应以非 root、只读目标、最小环境变量、无默认外网、资源限制方式运行。
-- Provider Key 由本地 `.env`、Codex provider config header 或 Secret Store 提供；只在内存中读取，不能落盘到 ASGP 数据库。
+- Provider Key 由本地 `.env`、Codex provider config header 或 Secret Store 提供；只在内存中读取，不能落盘到 Axivow 数据库。
 - 只有真正位于执行路径并获得产品确认的 Hook 决策才统计为“阻断”；Linux Audit/eBPF 事件只是观测证据。
 - 所有运营指标区分静态 Precision/Recall、Runtime 事件覆盖/丢失/归因 Precision/Recall、治理响应与复测指标。
 
 ## 11. A.I.G 复用决策
 
-ASGP 保留 A.I.G 的独立扫描器作为可替换 Detector Adapter，不把其完整 Go/React 控制台、Agent WebSocket Task Runner 和主数据库并入 ASGP 核心。理由包括控制面领域重叠、缺少 ASGP 所需的运行时因果归因，以及上游默认无认证/Agent 容器高权限边界。完整评审见 [docs/aig-platform-review.zh-CN.md](docs/aig-platform-review.zh-CN.md)，决策记录见 `docs/adr/0001`。
+Axivow 保留 A.I.G 的独立扫描器作为可替换 Detector Adapter，不把其完整 Go/React 控制台、Agent WebSocket Task Runner 和主数据库并入 Axivow 核心。理由包括控制面领域重叠、缺少 Axivow 所需的运行时因果归因，以及上游默认无认证/Agent 容器高权限边界。完整评审见 [docs/aig-platform-review.zh-CN.md](docs/aig-platform-review.zh-CN.md)，决策记录见 `docs/adr/0001`。

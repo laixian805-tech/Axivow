@@ -298,7 +298,7 @@ export default function App() {
                 自托管企业级 AI Agent 安全治理平台：统一覆盖发现、检测、防护与治理四段闭环，用 OS 层证据建立行为归属，无证据不归因，默认 fail-closed。
               </p>
               <div style={{ marginTop: 22 }}>
-                <button type="button" className="landing-ghost-btn" onClick={() => navigateLanding('demo')}>
+                <button type="button" className="landing-ghost-btn" onClick={() => { window.location.href = '/#demo'; }}>
                   <HomeOutlined /> 返回产品展示页（#demo）
                 </button>
               </div>
@@ -364,7 +364,7 @@ export default function App() {
                   <span className="live-dot" /> 自托管控制面
                 </span>
                 <a
-                  onClick={() => navigateLanding('demo')}
+                  onClick={() => { window.location.href = '/#demo'; }}
                   style={{ fontSize: 11, color: '#3d3bf3', cursor: 'pointer' }}
                 >
                   展示页

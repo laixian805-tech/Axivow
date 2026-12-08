@@ -1,5 +1,7 @@
 # Axivow · 自托管 AI Agent 安全治理平台
 
+> 仓库地址：[https://github.com/laixian805-tech/Axivow](https://github.com/laixian805-tech/Axivow)
+
 > 面向 AI Agent CLI 的端-云协同安全治理平台：**发现 → 检测 → 防护 → 治理**四段闭环，核心原则是**用 OS 层证据建立 Agent 行为归属，没有证据就留空**（不按时间最近硬连）。
 >
 > *说明：本仓库为个人独立开发与验证的项目实现，不包含任何第三方公司代码或内部数据。架构按企业级形态设计，当前实测验证范围为单控制面 + 单测试端（见下表）。*
@@ -42,6 +44,8 @@ cd frontend && npm install && npm run build
 需要 Python 3.12 或更高版本。平台服务使用 Python 标准库；各扫描器安装在独立虚拟环境中，避免依赖冲突。
 
 ```bash
+git clone https://github.com/laixian805-tech/Axivow.git
+cd Axivow
 ./scripts/setup-engines.sh
 cp .env.example .env
 # 在 .env 中填写密钥后启动
@@ -52,7 +56,7 @@ FUSION_BIND=127.0.0.1 PORT=8000 ./scripts/run-local.sh
 
 ## 模型 API
 
-- StepFun 为 ASGP 主用供应商，模型服务配置由 `ASGP_MODEL_PROVIDER=stepfun` 选择。
+- StepFun 为 Axivow 主用供应商，模型服务配置由 `ASGP_MODEL_PROVIDER=stepfun` 选择。
 - 讯飞星火作为候选，设置 `ASGP_MODEL_PROVIDER=xunfei` 前需验证对应 Chat Completions 端点和模型。
 - 平台读取 `~/.codex/config.toml` 中 StepFun/讯飞的供应商 ID、接口地址、`wire_api` 和各自的 Authorization Bearer 头。`STEPFUN_API_KEY`、`XUNFEI_API_PASSWORD` 可分别覆盖 Codex 配置；配置头只在内存中读取，不回显或持久化。
 - Codex 当前 provider profile 使用 Responses；A.I.G 扫描 CLI 使用 Chat Completions。平台为两种协议保留独立配置，不能把 Responses 地址直接交给 Chat Completions 客户端。
@@ -86,7 +90,7 @@ FUSION_BIND=127.0.0.1 PORT=8000 ./scripts/run-local.sh
 - A.I.G Skill/MCP 扫描会把目标内容发送给当前选定的模型服务，必须由用户明确启动。
 - Snyk Agent Scan 仅允许扫描 Skill 目录或 `SKILL.md`；需要 `SNYK_TOKEN`，不会扫描可启动 MCP 命令的配置。
 - Cisco MCP Scanner 只运行静态工具清单模式，不连接远程服务或启动 stdio MCP 进程。
-- A.I.G Agent Scan CLI 已安装，但 ASGP 暂不从页面启动动态 Agent 测试。
+- A.I.G Agent Scan CLI 已安装，但 Axivow 暂不从页面启动动态 Agent 测试。
 - ToolHive 是 MCP 运行时网关，不是扫描器；目前列为后续数据面候选。
 - LLM Guard 上游已归档，不作为主动执行的防护依赖。
 
