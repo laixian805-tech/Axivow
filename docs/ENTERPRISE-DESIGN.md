@@ -92,3 +92,14 @@
 | 端点注册 | 15 分钟一次性注册码 / 可轮换安装密钥 | 第 6 节（15 分钟一次性注册码 + 预绑定 host_id） |
 | 灰度 | 官网未提及 | 第 7 节（我们的差异点，范围有限） |
 | 不做 | AI Gateway / 沙箱 / SSO | 明确不在范围 |
+
+## 9. 运维安全加固与单机自托管编排
+
+- **首次登录强制改密**：`AuthService` 支持 `ASGP_FORCE_FIRST_LOGIN_PASSWORD_CHANGE=1`（引导管理员）与创建用户时的 `must_change_password=true`；未改密会话仅允许访问 `/api/session` 与自身改密接口，其余 `/api/*` 均返回 `403 password_change_required`。
+- **端点配置文件 `0600` 权限自检**：`endpoint/config.py`（`check_permissions`）在加载携带 `device_token` 或开启 `strict_file_permissions` 的配置时，强制校验 `config.json`、`state_dir` 与 `rule_bundle.json` 不得对 group/other 开放（`mode & 0o077 != 0` 抛 `PermissionError`，在 `fail_mode=deny` 下 fail-closed）。
+- **Docker Compose 单机交付件**：仓库提供 `Dockerfile`、`docker-compose.yml`、`deploy/nginx-compose.conf`、`scripts/deploy-local.sh`，PostgreSQL 仅运行在 Compose `internal` 网络内、不映射宿主机端口；*注：当前开发机未安装 Docker Engine，交付件已完成语法与结构审查，待目标 Docker 宿主机实测拉起。*
+
+## 10. 架构演进路线（明确区分「当前实现」与「下一阶段演进」）
+
+1. **跨事件上下文 Prompt Injection 研判**：当前运行时热路径坚持零模型延迟（确定性规则 + 静态扫描 + OS 副作用差分 + 数据外发链），避免将 50–300 ms 在线语义推理塞入 `PreToolUse` 阻塞正常开发；后续若引入跨事件上下文注入模型，计划采用**异步旁路研判 + 告警三分栏复核**，高置信度再联动规则包下发。
+2. **控制面 ↔ 端点双向 gRPC 通道**：当前单机/小规模拓扑采用 `HTTPS + SSE + 周期 flush/规则包拉取`（零第三方端侧依赖）；面向千台以上终端集群时，演进方向为 mTLS / Bearer 双向 gRPC 流（事件批量流式上报 + 规则包增量推送 + 远端指令）配合 PostgreSQL 分区表与独立 Worker 池。

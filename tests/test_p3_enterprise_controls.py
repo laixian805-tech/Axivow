@@ -405,3 +405,77 @@ def test_enrollment_code_issue_redeem_replay_revoke_and_expiry(api, admin_token)
     assert call(api.base, "POST", "/api/devices/redeem", body={"code": expired["code"]}).status_code == 410
     # Unknown code returns 401
     assert call(api.base, "POST", "/api/devices/redeem", body={"code": "asgp_enroll_unknown"}).status_code == 401
+# ---------- endpoint config 0600 permission check & first-login password change ----------
+
+def test_endpoint_config_permission_check_blocks_permissive_token_file(tmp_path, monkeypatch):
+    import os
+    from endpoint.config import load as load_cfg
+
+    ep_dir = tmp_path / "ep"
+    ep_dir.mkdir(mode=0o700)
+    os.chmod(ep_dir, 0o700)
+    cfg = ep_dir / "config.json"
+    cfg.write_text(json.dumps({
+        "server_base_url": "https://127.0.0.1:8443",
+        "device_token": "tok_secret_12345",
+        "state_dir": str(ep_dir),
+    }), encoding="utf-8")
+    os.chmod(cfg, 0o644)
+    monkeypatch.setenv("ASGP_ENDPOINT_CONFIG", str(cfg))
+    with pytest.raises(PermissionError, match="config_mode_too_permissive"):
+        load_cfg()
+
+    os.chmod(cfg, 0o600)
+    loaded = load_cfg()
+    assert loaded["_permission_issues"] == []
+
+
+def test_first_login_must_change_password_blocks_other_apis_until_rotated(api, admin_token):
+    created = call(
+        api.base,
+        "POST",
+        "/api/users",
+        token=admin_token,
+        body={
+            "username": "firstlogin_op",
+            "password": "TempInitialPassword!1",
+            "role": "operator",
+            "must_change_password": True,
+        },
+    )
+    assert created.status_code == 201, created.text
+    uid = created.json()["user_id"]
+
+    login = call(
+        api.base,
+        "POST",
+        "/api/session",
+        body={"username": "firstlogin_op", "password": "TempInitialPassword!1"},
+    )
+    assert login.status_code == 200
+    tok = login.json()["token"]
+    assert login.json()["must_change_password"] is True
+
+    assert call(api.base, "GET", "/api/session", token=tok).json()["must_change_password"] is True
+    blocked = call(api.base, "GET", "/api/v1/overview", token=tok)
+    assert blocked.status_code == 403 and "password_change_required" in blocked.json()["error"]
+
+    same = call(
+        api.base,
+        "POST",
+        f"/api/users/{uid}/password",
+        token=tok,
+        body={"old_password": "TempInitialPassword!1", "new_password": "TempInitialPassword!1"},
+    )
+    assert same.status_code == 403
+
+    ok = call(
+        api.base,
+        "POST",
+        f"/api/users/{uid}/password",
+        token=tok,
+        body={"old_password": "TempInitialPassword!1", "new_password": "RotatedStrongPassword!2"},
+    )
+    assert ok.status_code == 200, ok.text
+    assert call(api.base, "GET", "/api/session", token=tok).json()["must_change_password"] is False
+    assert call(api.base, "GET", "/api/v1/overview", token=tok).status_code == 200

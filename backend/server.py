@@ -12,6 +12,7 @@ P0 验收）。
 from __future__ import annotations
 
 import json
+import mimetypes
 import os
 import urllib.parse
 import uuid
@@ -165,6 +166,8 @@ def _required_permission(method: str, path: str) -> Permission | None:
         return Permission.READ
     if path.endswith('/correlate'):
         return Permission.GOVERN
+    if method == "POST" and path.startswith("/api/users/") and path.endswith("/password"):
+        return Permission.READ
     if path == "/api/users" or path.startswith("/api/users/"):
         return Permission.MANAGE_USERS
     if path == "/api/devices" or path.startswith("/api/devices/"):
@@ -487,6 +490,14 @@ class Handler(BaseHTTPRequestHandler):
                 self._session_row = session_row
                 actor_kind = ActorKind.CONSOLE_USER
                 actor_id = user.username
+                if auth_service.must_change_password(user.user_id):
+                    pw_path = f"/api/users/{user.user_id}/password"
+                    allowed = (
+                        (method in ("GET", "DELETE") and path == "/api/session")
+                        or (method == "POST" and path == pw_path)
+                    )
+                    if not allowed:
+                        raise AuthError("forbidden", "password_change_required: 首次登录必须先修改初始口令。")
                 auth_service.require(user, permission)
 
             if path.startswith('/api/v1/executions/') and path.endswith('/correlate') and method == 'POST':
@@ -669,7 +680,8 @@ class Handler(BaseHTTPRequestHandler):
             # 当前会话信息；同时是前端判断会话是否仍有效的探针。
             actor = self._actor()
             self._send(200, {"username": actor.username, "role": actor.role.value,
-                             "user_id": actor.user_id})
+                             "user_id": actor.user_id,
+                             "must_change_password": auth_service.must_change_password(actor.user_id)})
         elif path == "/api/users":
             self._send(200, {"users": auth_service.list_users(actor=self._actor())})
         elif path == "/api/devices":
@@ -696,7 +708,19 @@ class Handler(BaseHTTPRequestHandler):
             if not file_path.is_file():
                 self._send(404, "未找到页面。", "text/plain; charset=utf-8")
                 return
-            mime = "text/html; charset=utf-8" if file_path.suffix == ".html" else "text/css; charset=utf-8" if file_path.suffix == ".css" else "text/javascript; charset=utf-8"
+            mime_map = {
+                ".html": "text/html; charset=utf-8",
+                ".css": "text/css; charset=utf-8",
+                ".js": "text/javascript; charset=utf-8",
+                ".mjs": "text/javascript; charset=utf-8",
+                ".json": "application/json; charset=utf-8",
+                ".svg": "image/svg+xml",
+                ".png": "image/png",
+                ".ico": "image/x-icon",
+                ".woff2": "font/woff2",
+                ".woff": "font/woff",
+            }
+            mime = mime_map.get(file_path.suffix.lower()) or mimetypes.guess_type(str(file_path))[0] or "application/octet-stream"
             self._send(200, file_path.read_bytes(), mime)
         else:
             self._send(404, {"error": "找不到该接口。"})
@@ -762,11 +786,16 @@ class Handler(BaseHTTPRequestHandler):
             if len(password) < 12:
                 raise ValueError("密码至少 12 位。")
             role = ConsoleRole(str(body.get("role") or "viewer"))
-            user_id = auth_service.create_user(actor=self._actor(), username=username,
-                                               password=password, role=role)
+            user_id = auth_service.create_user(
+                actor=self._actor(), username=username, password=password, role=role,
+                must_change_password=bool(body.get("must_change_password", False)),
+            )
             self._send(201, {"user_id": user_id})
         elif path.startswith("/api/users/") and path.endswith("/password"):
             user_id = urllib.parse.unquote(path[len("/api/users/"):-len("/password")])
+            actor = self._actor()
+            if user_id != actor.user_id and not actor.can(Permission.MANAGE_USERS):
+                raise AuthError("forbidden", "只能修改自己的口令。")
             auth_service.change_password(
                 user_id=user_id,
                 old_password=str(body.get("old_password") or ""),

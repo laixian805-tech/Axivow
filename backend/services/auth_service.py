@@ -10,7 +10,11 @@
 
 from __future__ import annotations
 
+import json
+import os
 import secrets
+import threading
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
 from domain import (
@@ -51,6 +55,37 @@ class AuthService:
         self._retention = RetentionRepository(storage)
         self._storage = storage
         self._session_ttl = session_ttl_seconds
+        self._pw_lock = threading.Lock()
+        self._pw_policy_path = Path(storage.path).parent / "password_policy.json"
+
+    def _load_must_change(self) -> set[str]:
+        try:
+            data = json.loads(self._pw_policy_path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return set()
+        return set(data.get("must_change", [])) if isinstance(data, dict) else set()
+
+    def _save_must_change(self, user_ids: set[str]) -> None:
+        self._pw_policy_path.parent.mkdir(parents=True, exist_ok=True)
+        temp = self._pw_policy_path.with_suffix(".tmp")
+        fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump({"must_change": sorted(user_ids)}, handle)
+        os.chmod(temp, 0o600)
+        os.replace(temp, self._pw_policy_path)
+
+    def must_change_password(self, user_id: str) -> bool:
+        with self._pw_lock:
+            return user_id in self._load_must_change()
+
+    def set_must_change_password(self, user_id: str, required: bool) -> None:
+        with self._pw_lock:
+            current = self._load_must_change()
+            if required:
+                current.add(user_id)
+            else:
+                current.discard(user_id)
+            self._save_must_change(current)
 
     # ---------- 引导 ----------
 
@@ -64,7 +99,9 @@ class AuthService:
             return None
         username = "admin"
         plain = password or secrets.token_urlsafe(24)
-        self._auth.create_user(username=username, password=plain, role=ConsoleRole.ADMIN)
+        user_id = self._auth.create_user(username=username, password=plain, role=ConsoleRole.ADMIN)
+        if os.environ.get("ASGP_FORCE_FIRST_LOGIN_PASSWORD_CHANGE", "0") == "1":
+            self.set_must_change_password(user_id, True)
         return username, plain
 
     # ---------- 会话 ----------
@@ -79,8 +116,10 @@ class AuthService:
         session_id, token = self._auth.create_session(
             user_id=row["user_id"], ttl_seconds=self._session_ttl
         )
-        return {"token": token, "session_id": session_id, "username": row["username"],
-                "role": row["role"], "expires_in_seconds": self._session_ttl}
+        return {"token": token, "session_id": session_id, "user_id": row["user_id"],
+                "username": row["username"], "role": row["role"],
+                "must_change_password": self.must_change_password(row["user_id"]),
+                "expires_in_seconds": self._session_ttl}
 
     def logout(self, *, session_id: str) -> None:
         self._auth.revoke_session(session_id)
@@ -118,11 +157,14 @@ class AuthService:
     # ---------- 用户管理 ----------
 
     def create_user(self, *, actor: ConsoleUser, username: str, password: str,
-                    role: ConsoleRole) -> str:
+                    role: ConsoleRole, must_change_password: bool = False) -> str:
         self.require(actor, Permission.MANAGE_USERS)
         if self._auth.find_user(username) is not None:
             raise AuthError("forbidden", f"用户名 {username} 已存在。")
-        return self._auth.create_user(username=username, password=password, role=role)
+        user_id = self._auth.create_user(username=username, password=password, role=role)
+        if must_change_password:
+            self.set_must_change_password(user_id, True)
+        return user_id
 
     def list_users(self, *, actor: ConsoleUser) -> list[dict]:
         self.require(actor, Permission.MANAGE_USERS)
@@ -146,7 +188,10 @@ class AuthService:
             raise AuthError("forbidden", "原密码不正确。")
         if len(new_password) < 12:
             raise AuthError("forbidden", "新密码至少 12 位。")
+        if new_password == old_password:
+            raise AuthError("forbidden", "新密码不能与原密码相同。")
         self._auth.set_password(user_id=user_id, password=new_password)
+        self.set_must_change_password(user_id, False)
 
     # ---------- 设备 ----------
 

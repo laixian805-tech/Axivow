@@ -61,7 +61,7 @@
 详见 [企业化设计说明](../ENTERPRISE-DESIGN.md)。本节只记录验收事实。
 
 - 新增 `endpoint/selfprotect.py`、`endpoint/bundle.py`、`endpoint/ed25519_verify.py`（与 `backend/services/ed25519.py` 逐字节相同，测试守护）、`scripts/sign_rule_bundle.py`、`backend/services/rule_bundle_service.py`、`backend/services/enrollment_code_service.py`；扩展 `endpoint/redaction.py`（`apply_redact_rules`）、`endpoint/protocols.py`（`updatedInput`）、`endpoint/hook.py`、`backend/services/policy_service.py`（`rollout_status` / `promote_rule`）、`backend/api/governance.py`、`web/app.js`。
-- 新增测试 `tests/test_p3_enterprise_controls.py`：20 项（含 RFC 8032 向量、规则包篡改/过期/串序/错公钥、控制面发布-拉取-端点刷新闭环、Redact 四种模式、自保护矩阵、灰度门槛与审计、15 分钟一次性注册码签发/换取/防重放/吊销/过期）。
-- `./scripts/test.sh`：硬编码扫描 91 个代码文件、38 个测试文件无问题；`pytest` **509 passed in 172.36s (0:02:52)**。
+- 新增测试 `tests/test_p3_enterprise_controls.py`：22 项（另含端点 `0600` 权限自检与首次登录强制改密门控）（含 RFC 8032 向量、规则包篡改/过期/串序/错公钥、控制面发布-拉取-端点刷新闭环、Redact 四种模式、自保护矩阵、灰度门槛与审计、15 分钟一次性注册码签发/换取/防重放/吊销/过期）。
+- `./scripts/test.sh`：硬编码扫描 91 个代码文件、38 个测试文件无问题；`pytest` **511 passed in 168.14s (0:02:48)**；前端已使用 React 18 + Vite 5 + Ant Design 5 重构为企业级安全控制台（`frontend/` 构建至 `web/`，包含 6 卡片安全概览、AI BOM 终端与 15 分钟一次性注册码、产品能力矩阵、运行时告警三分栏与 4 步证据链、三态敏感/影子观测、Skill 行级证据与「未执行沙箱」护栏、策略规则级灰度状态机）。
 - 规则包验签单次约 5.1 ms（Host a 本机 20 次平均）。
 - **未验证**：Redact 的 `updatedInput` 在真实 Claude Code / Qwen Code 上的行为；多节点灰度；规则包密钥轮换。

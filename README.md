@@ -22,6 +22,16 @@
 - **[交接与运维手册](docs/HANDOFF.md)** — 拓扑、测试命令与实机排查说明
 - **[P2 与企业化补强验收记录](docs/acceptance/2026-11-14-p2-lineage-push-and-benchmarks.md)** — 逐项验证数据、Wilson 95% 置信区间与测试基线
 
+## 前端控制台与构建
+
+控制台已使用 **React 18 + Vite 5 + Ant Design 5** 重构（源码位于 `frontend/`，构建产物输出至 `web/`，由控制面直接托管于 `/` 与 `/web/*`）：
+
+```bash
+cd frontend && npm install && npm run build
+```
+
+如需单机 Docker Compose 编排（PostgreSQL 仅运行在 `internal` 隔离网络，不暴露宿主机端口），见 `docker-compose.yml` 与 `scripts/deploy-local.sh`（需宿主机已安装 Docker Engine + Compose v2）。
+
 ## 启动
 
 需要 Python 3.12 或更高版本。平台服务使用 Python 标准库；各扫描器安装在独立虚拟环境中，避免依赖冲突。
