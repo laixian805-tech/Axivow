@@ -6,11 +6,13 @@ import sys
 import uuid
 from pathlib import Path
 from datetime import datetime, timezone
+from endpoint.bundle import apply_bundle
 from endpoint.config import load
 from endpoint.lineage import infer_lineage
 from endpoint.outbox import Outbox, enqueue
 from endpoint.protocols import parse, directive
-from endpoint.redaction import summarize
+from endpoint.redaction import apply_redact_rules, summarize
+from endpoint.selfprotect import check as self_protect_check
 
 
 def stable(*parts):
@@ -35,6 +37,7 @@ def _eval_shadow_patterns(patterns, params):
 
 
 def capture(config, product, payload, *, now=None):
+    config = apply_bundle(config)
     event = parse(product, payload)
     stamp = now or datetime.now(timezone.utc).isoformat()
     version = config['product_versions'][product]
@@ -65,6 +68,9 @@ def capture(config, product, payload, *, now=None):
         records = [(execution_id+':start', '/api/v1/executions', execution)]
         decision = 'not_applicable'
         reason = 'ASGP endpoint rule'
+        self_hit = None
+        if event['hook_event_type'] == 'pre_tool_use' and config.get('self_protect', True):
+            self_hit = self_protect_check(event['tool_name'], event['params'], (config['state_dir'],))
         if event['hook_event_type'] == 'pre_tool_use' and config.get('fail_mode') == 'deny':
             if version == 'unverified-changed':
                 decision = 'deny'
@@ -75,6 +81,9 @@ def capture(config, product, payload, *, now=None):
                     raise ValueError('decision_protocol_not_verified_for_version')
                 raw = json.dumps(event['params'], ensure_ascii=False)
                 decision = 'deny' if any(s in raw for s in config.get('deny_patterns', [])) else 'allow'
+                if decision == 'allow' and self_hit:
+                    decision = 'deny'
+                    reason = 'ASGP self-protection: tool call would modify or stop ASGP itself'
                 if decision == 'allow' and any(s in raw for s in config.get('ask_patterns', [])):
                     if config.get('approval_mode') == 'control_plane':
                         from endpoint.approval import request_approval
@@ -84,6 +93,21 @@ def capture(config, product, payload, *, now=None):
                         reason = 'ASGP confirmation unsupported for Codex 0.166.0; denied'
                     else:
                         decision = 'ask'
+        redact_state = redact_matches = updated_input = None
+        if event['hook_event_type'] == 'pre_tool_use' and config.get('redact_rules'):
+            rewritten, redact_matches = apply_redact_rules(event['params'], config['redact_rules'])
+            if redact_matches:
+                requested = config.get('redact_mode') == 'redact'
+                # 改写依赖产品对 updatedInput 的实测支持，且不得绕过 deny/codex 的限制。
+                can_rewrite = (requested and config.get('fail_mode') == 'deny' and product != 'codex'
+                    and config.get('verified_rewrite', {}).get(product) == version
+                    and decision in ('allow', 'ask'))
+                if can_rewrite:
+                    redact_state, updated_input = 'redacted', rewritten
+                elif requested and decision != 'deny':
+                    redact_state = 'redact_unverified'
+                else:
+                    redact_state = 'would_redact'
         if event['tool_name']:
             call = event['tool_call_id'] or uuid.uuid4().hex
             intent_id = 'intent_'+stable(execution_id, call)
@@ -93,7 +117,10 @@ def capture(config, product, payload, *, now=None):
                 if event['hook_event_type'] == 'pre_tool_use'
                 else None
             )
-            summary, digest = summarize(event['params'], shadow_matches=shadow_hits)
+            if self_hit and decision != 'deny':
+                shadow_hits = list(shadow_hits or []) + [self_hit]
+            summary, digest = summarize(event['params'], shadow_matches=shadow_hits,
+                                        redact_state=redact_state, redact_matches=redact_matches)
             intent = {'intent_id': intent_id, 'tool_call_id': event['tool_call_id'],
                 'tool_name': event['tool_name'], 'hook_event_type': event['hook_event_type'],
                 'decision': decision, 'decision_reason': reason if decision != 'not_applicable' else None,
@@ -135,7 +162,7 @@ def capture(config, product, payload, *, now=None):
             execution = dict(execution, ended_at=stamp, outcome='completed')
             records.append((execution_id+':end', '/api/v1/executions', execution))
         enqueue(outbox, records, session=(execution_id, started))
-        return directive(event['hook_event_type'], decision, reason)
+        return directive(event['hook_event_type'], decision, reason, updated_input)
     finally:
         outbox.close()
 

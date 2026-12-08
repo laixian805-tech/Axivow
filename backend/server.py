@@ -45,6 +45,8 @@ from services.dataflow_service import DataFlowService
 from services.effect_diff_service import EffectDiffService
 from api.v1 import PRODUCT_VERIFICATION, is_device_route, route as route_v1
 from api.governance import route as route_governance
+from services.enrollment_code_service import EnrollmentCodeService
+from services.rule_bundle_service import RuleBundleService
 from services.governance_service import GovernanceService
 from services.managed_installer import ManagedInstaller
 from services.product_installer import ProductInstaller, parse_bindings
@@ -81,6 +83,8 @@ LEGACY_STATUS = {
 storage = Storage(DB_PATH)
 probe_service = ProviderProbeService(storage=storage, timeout_seconds=PROBE_TIMEOUT_SECONDS)
 auth_service = AuthService(storage=storage, session_ttl_seconds=SESSION_TTL_SECONDS)
+rule_bundle_service = RuleBundleService(DB_PATH.parent / "endpoint_rule_bundle.json")
+enrollment_code_service = EnrollmentCodeService(DB_PATH.parent / "enrollment_codes.json")
 catalog = DetectorCatalog(
     data_root=DATA_ROOT,
     timeout_seconds=SCAN_TIMEOUT_SECONDS,
@@ -122,7 +126,7 @@ def _required_permission(method: str, path: str) -> Permission | None:
 
     未识别的 /api 路由同样要求认证，避免未认证请求用来探测端点是否存在。
     """
-    if method == "POST" and path == "/api/session":
+    if method == "POST" and path in ("/api/session", "/api/devices/redeem"):
         return None
     if method in ("GET", "HEAD") and (path == "/" or path.startswith("/web/")):
         return None
@@ -509,7 +513,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, {'attributions': attribution_service.list(execution_id)})
             elif path == '/api/v1/events/stream' and method == 'GET':
                 self._stream_events(parsed)
-            elif route_governance(self, method, parsed, governance_service, approval_service, hub=notification_hub):
+            elif route_governance(self, method, parsed, governance_service, approval_service, hub=notification_hub,
+                                bundles=rule_bundle_service):
                 pass
             elif path == '/api/v1/coverage' and method == 'GET':
                 query = parse_qs(parsed.query)
@@ -669,6 +674,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {"users": auth_service.list_users(actor=self._actor())})
         elif path == "/api/devices":
             self._send(200, {"devices": auth_service.list_devices(actor=self._actor())})
+        elif path == "/api/devices/enrollment-codes":
+            self._send(200, {"codes": enrollment_code_service.list()})
         elif path == "/api/audit":
             query = parse_qs(parsed.query)
             limit = min(max(int((query.get("limit") or [100])[0]), 1), 500)
@@ -771,6 +778,10 @@ class Handler(BaseHTTPRequestHandler):
             if not label:
                 raise ValueError("设备标签不能为空。")
             self._send(201, auth_service.enroll_device(actor=self._actor(), label=label))
+        elif path == "/api/devices/enrollment-codes":
+            self._send(201, enrollment_code_service.issue(body, actor_id=self._actor().username))
+        elif path == "/api/devices/redeem":
+            self._send(201, enrollment_code_service.redeem(body, devices=ingestion_service.devices))
         elif path.startswith("/api/devices/") and path.endswith("/rotate-token"):
             device_id = path.split("/")[3]
             auth_service.require(self._actor(), Permission.MANAGE_USERS)
@@ -796,6 +807,9 @@ class Handler(BaseHTTPRequestHandler):
             if self._session_row is not None:
                 auth_service.logout(session_id=self._session_row["session_id"])
             self._send(200, {"ok": True})
+        elif parsed.path.startswith("/api/devices/enrollment-codes/") and parsed.path.count("/") == 4:
+            code_id = urllib.parse.unquote(parsed.path.rsplit("/", 1)[-1])
+            self._send(200, enrollment_code_service.revoke(code_id, actor_id=self._actor().username))
         else:
             self._send(404, {"error": "找不到该接口。"})
 

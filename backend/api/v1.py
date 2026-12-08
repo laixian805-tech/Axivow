@@ -23,6 +23,9 @@ def is_device_route(method, path):
     # 覆盖度对账同样由端侧上报：只有端侧知道自己本想送多少、丢了多少。
     if path == '/api/v1/coverage-reports' and method == 'POST':
         return True
+    # 规则包由设备令牌拉取；发布走控制台 GOVERN 权限的 /api/v1/policies/ 路径。
+    if path == '/api/v1/endpoint-rule-bundle' and method == 'GET':
+        return True
     match = EXECUTION.fullmatch(path)
     return method == "POST" and (path in ("/api/v1/executions", "/api/v1/runtime-events:batch", "/api/v1/runtime-events:ingest-async")
         or bool(match and match[2] == "intents"))

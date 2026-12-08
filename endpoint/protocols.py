@@ -82,10 +82,12 @@ def _parse_qwen(payload):
               else json.dumps(payload.get('tool_response'), ensure_ascii=False, sort_keys=True)) if name == 'PostToolUse' else None}
 
 
-def directive(event, decision='not_applicable', reason=''):
+def directive(event, decision='not_applicable', reason='', updated_input=None):
     if event != 'pre_tool_use' or decision == 'not_applicable':
         return ''
     if decision not in ('allow', 'ask', 'deny'):
         raise ValueError('invalid_decision')
-    return json.dumps({'hookSpecificOutput': {'hookEventName': 'PreToolUse',
-        'permissionDecision': decision, 'permissionDecisionReason': reason}})
+    output = {'hookEventName': 'PreToolUse', 'permissionDecision': decision, 'permissionDecisionReason': reason}
+    if updated_input is not None and decision != 'deny':
+        output['updatedInput'] = updated_input
+    return json.dumps({'hookSpecificOutput': output})

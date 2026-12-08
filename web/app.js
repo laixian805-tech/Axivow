@@ -1424,6 +1424,7 @@ async function refreshPolicy() {
   renderAssessmentChoices();
   renderRiskAssessments();
   renderDecisions();
+  refreshRollout().catch(() => {});
 }
 
 function describeConditions(rule) {
@@ -1509,6 +1510,87 @@ function renderPolicyVersions() {
   }
   if (!state.policyVersions.length) addEmptyRow(tbody, 7, '暂无策略版本。');
   byId('policyVersionCount').textContent = `${state.policyVersions.length} 个版本`;
+}
+
+/* ---------- 灰度发布：shadow → canary → full ---------- */
+
+const rolloutStageLabels = { shadow: '影子（只记录）', canary: '灰度（限定范围）', full: '全量' };
+const ROLLOUT_NEXT = { shadow: 'canary', canary: 'full' };
+const ROLLOUT_PREV = { full: 'canary', canary: 'shadow' };
+
+async function refreshRollout() {
+  const [rollout, shadow, bundle] = await Promise.all([
+    request('/api/v1/policies/rollout').catch(() => null),
+    request('/api/v1/policies/shadow-summary').catch(() => null),
+    request('/api/v1/policies/endpoint-rule-bundle').catch(() => null),
+  ]);
+  renderRollout(rollout, shadow, bundle);
+}
+
+function renderRollout(rollout, shadow, bundle) {
+  const tbody = byId('rolloutRows');
+  tbody.replaceChildren();
+  const parts = [];
+  if (rollout) parts.push(`版本 ${rollout.policy_version}`);
+  if (shadow) {
+    parts.push(`端侧影子命中 ${shadow.endpoint_shadow_hits}/${shadow.total_intents}`);
+    parts.push(`端侧改写命中 ${shadow.endpoint_redact_hits ?? 0}`);
+    parts.push(`策略影子裁决 ${shadow.policy_shadow_decisions}`);
+  }
+  if (bundle) parts.push(bundle.published ? `规则包 #${bundle.serial}（到期 ${formatTime(bundle.expires_at)}）` : '规则包 未发布');
+  byId('rolloutMeta').textContent = parts.join(' · ');
+  for (const rule of rollout?.rules || []) {
+    const row = document.createElement('tr');
+    addCell(row, rule.rule_id);
+    addCell(row, rule.action);
+    addPillCell(row, rule.stage, rolloutStageLabels);
+    addCell(row, [...(rule.target_host_ids || []), ...(rule.target_products || [])].join(', ') || '全部');
+    addCell(row, String(rule.shadow_observations));
+    const actions = document.createElement('td');
+    actions.className = 'actionCell';
+    for (const [map, text] of [[ROLLOUT_NEXT, '晋级'], [ROLLOUT_PREV, '降级']]) {
+      const target = map[rule.stage];
+      if (!target) continue;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'secondaryButton';
+      button.textContent = `${text}→${rolloutStageLabels[target]}`;
+      button.disabled = !canGovern();
+      button.title = canGovern() ? '生成新的草稿版本，激活后生效；回滚走策略版本回滚' : '需要 operator 或 admin 权限';
+      button.addEventListener('click', guarded(() => stageRule(rollout.policy_version, rule.rule_id, target)));
+      actions.append(button);
+    }
+    row.append(actions);
+    tbody.append(row);
+  }
+  if (!(rollout?.rules || []).length) addEmptyRow(tbody, 6, '暂无可展示的规则发布阶段。');
+}
+
+async function stageRule(version, ruleId, stage) {
+  const reason = window.prompt(`将规则 ${ruleId} 调整为「${rolloutStageLabels[stage]}」，请填写原因（至少 8 个字符）：`);
+  if (!reason) return;
+  const body = { stage, reason };
+  if (stage === 'canary') {
+    const split = (text) => (text || '').split(',').map((item) => item.trim()).filter(Boolean);
+    const hosts = split(window.prompt('灰度主机 ID（逗号分隔，可留空）：', ''));
+    const products = split(window.prompt('灰度产品（逗号分隔，可留空）：', ''));
+    if (hosts.length) body.target_host_ids = hosts;
+    if (products.length) body.target_products = products;
+  }
+  const send = (payload) => request(
+    `/api/v1/policies/versions/${encodeURIComponent(version)}/rules/${encodeURIComponent(ruleId)}/stage`,
+    { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(payload) });
+  let result;
+  try {
+    result = await send(body);
+  } catch (error) {
+    if (!/insufficient_shadow_observations/.test(error.message)) throw error;
+    const override = window.prompt('影子观测样本不足。若仍要进入灰度，请写明越过理由（至少 10 个字符，将写入审计记录）：');
+    if (!override) return;
+    result = await send({ ...body, override_reason: override });
+  }
+  showNotice(`已生成草稿版本 ${result.policy_version}，请在版本台账中激活`, 'success');
+  await refreshPolicy();
 }
 
 function renderAssessmentChoices() {

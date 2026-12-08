@@ -58,7 +58,55 @@ def resource_hints(params):
     return found[:MAX_HINTS]
 
 
-def summarize(params, *, shadow_matches=None):
+MAX_REDACT_RULES = 32
+MAX_REDACT_PATTERN = 256
+# 超长字符串不做正则改写：无法给回溯成本设上限，宁可留下覆盖缺口也不拖垮产品执行路径。
+MAX_REDACT_INPUT = 65536
+
+
+def apply_redact_rules(params, rules):
+    """按规则把命中的值替换成 ``[redacted:<rule_id>]`` 占位符。
+
+    返回 (改写后的参数, 命中统计)。统计里只有 rule_id、正则摘要与次数，
+    不含任何原始值，也不含正则文本。键名不改写，只改字符串值。
+    """
+    compiled = []
+    for index, entry in enumerate(list(rules or [])[:MAX_REDACT_RULES]):
+        if not isinstance(entry, dict):
+            continue
+        pattern = str(entry.get('regex') or '')
+        if not pattern or len(pattern) > MAX_REDACT_PATTERN:
+            continue
+        try:
+            rx = re.compile(pattern)
+        except re.error:
+            continue
+        rule_id = re.sub(r'[^A-Za-z0-9_.-]', '_', str(entry.get('rule_id') or 'redact_%d' % index))[:64]
+        compiled.append((rule_id, rx, hashlib.sha256(pattern.encode('utf-8')).hexdigest()[:12]))
+    counts = {}
+
+    def walk(value):
+        if isinstance(value, str):
+            if len(value) > MAX_REDACT_INPUT:
+                return value
+            for rule_id, rx, digest in compiled:
+                marker = '[redacted:%s]' % rule_id
+                value, hits = rx.subn(lambda _m, _t=marker: _t, value)
+                if hits:
+                    counts[(rule_id, digest)] = counts.get((rule_id, digest), 0) + hits
+            return value
+        if isinstance(value, dict):
+            return {k: walk(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [walk(v) for v in value]
+        return value
+
+    rewritten = walk(params)
+    matches = [{'rule_id': r, 'pattern_sha256': d, 'count': c} for (r, d), c in counts.items()]
+    return rewritten, matches
+
+
+def summarize(params, *, shadow_matches=None, redact_state=None, redact_matches=None):
     safe = redact(params)
     encoded = json.dumps(safe, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode()
     # Values are deliberately excluded; even unrecognised credentials cannot escape.
@@ -70,5 +118,8 @@ def summarize(params, *, shadow_matches=None):
     if shadow_matches:
         payload['shadow_would_block'] = True
         payload['shadow_matches'] = list(shadow_matches)[:8]
+    if redact_state and redact_matches:
+        payload[redact_state] = True
+        payload['redact_matches'] = list(redact_matches)[:8]
     summary = json.dumps(payload, sort_keys=True)
     return summary, hashlib.sha256(encoded).hexdigest()

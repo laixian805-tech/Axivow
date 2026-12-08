@@ -1,10 +1,10 @@
 """治理 API：只读控制台权限与操作员写权限分离；设备不冒充分析员。"""
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, unquote
 from domain import Permission,Admission,Incident,PolicyDecision,RiskAssessment
 from services.ingestion_service import IngestError
 
 
-def route(handler,method,parsed,governance,approval,hub=None):
+def route(handler,method,parsed,governance,approval,hub=None,bundles=None):
     path=parsed.path
     if path=='/api/v1/approval-requests' and method=='POST':
         result=approval.create(handler._device.device_id,handler._body())
@@ -40,6 +40,22 @@ def route(handler,method,parsed,governance,approval,hub=None):
         body=handler._body()
         result=governance.policy.rollback(path.split('/')[5],handler._actor().user_id,
                                           body.get('reason') if isinstance(body,dict) else None)
+    elif path=='/api/v1/policies/rollout' and method=='GET':
+        qs=parse_qs(parsed.query)
+        handler._send(200,governance.policy.rollout_status((qs.get('policy_version') or [None])[0]));return True
+    elif path.startswith('/api/v1/policies/versions/') and path.endswith('/stage') and method=='POST':
+        pieces=path.split('/')
+        if len(pieces)!=9 or pieces[6]!='rules':return False
+        handler._send(200,governance.policy.promote_rule(unquote(pieces[5]),unquote(pieces[7]),
+                                                         handler._body(),handler._actor().user_id));return True
+    elif bundles is not None and path=='/api/v1/policies/endpoint-rule-bundle' and method=='POST':
+        handler._send(200,bundles.publish(handler._body(),handler._actor().user_id));return True
+    elif bundles is not None and path=='/api/v1/policies/endpoint-rule-bundle' and method=='GET':
+        handler._send(200,bundles.summary());return True
+    elif bundles is not None and path=='/api/v1/endpoint-rule-bundle' and method=='GET':
+        try:have=int((parse_qs(parsed.query).get('have_serial') or [''])[0])
+        except ValueError:have=None
+        handler._send(200,bundles.fetch(have));return True
     elif path=='/api/v1/policies/shadow-summary' and method=='GET':
         handler._send(200,governance.policy.shadow_summary());return True
     elif path=='/api/v1/policies/active' and method=='GET':

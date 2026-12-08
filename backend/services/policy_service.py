@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 
 import json
 from domain import PolicyAction, PolicyDecision, PolicyRuleSet, PolicyStatus
+from domain.governance import PolicyRule
 from domain.evidence import EvidenceRef
 from services.ingestion_service import IngestError, reject_secrets
 from storage.governance_repositories import GovernanceRepository
@@ -17,6 +18,15 @@ from storage.governance_repositories import GovernanceRepository
 NOW = lambda: datetime.now(timezone.utc)
 MAX_RULES = 32
 DECISION_TTL = timedelta(minutes=10)
+ROLLOUT_STAGES = ("shadow", "canary", "full")
+# 影子阶段至少要积累这么多条规则级观测才允许进入灰度；样本不够时必须写明越过理由。
+MIN_SHADOW_OBSERVATIONS = 10
+MIN_OVERRIDE_REASON = 10
+PROMOTE_FIELDS = {"stage", "reason", "target_host_ids", "target_products", "override_reason", "new_version"}
+
+
+def _like_escape(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 class PolicyService:
@@ -109,6 +119,126 @@ class PolicyService:
                                         {"reason": reason.strip()})
         return self.get(policy_version)
 
+    @staticmethod
+    def rule_stage(rule: PolicyRule) -> str:
+        """规则所处的发布阶段由字段推导，不另存状态，避免与规则本身不一致。"""
+        if rule.shadow_only:
+            return "shadow"
+        if rule.target_host_ids or rule.target_products:
+            return "canary"
+        return "full"
+
+    def _shadow_observations(self, rule_id: str) -> int:
+        with self.storage.connection() as c:
+            return c.execute(
+                "SELECT COUNT(*) FROM policy_decisions WHERE reason LIKE ? ESCAPE '\\'",
+                (_like_escape(rule_id) + " [SHADOW would=%",),
+            ).fetchone()[0]
+
+    def rollout_status(self, policy_version: str | None = None) -> dict:
+        """列出某个策略版本里每条规则的发布阶段与影子观测数。"""
+        model = self.get(policy_version) if policy_version else self.active()
+        if model is None:
+            raise IngestError("unknown_policy_version", 404)
+        return {
+            "policy_version": model.policy_version,
+            "status": model.status.value,
+            "min_shadow_observations": MIN_SHADOW_OBSERVATIONS,
+            "rules": [
+                {
+                    "rule_id": rule.rule_id,
+                    "action": rule.action.value,
+                    "stage": self.rule_stage(rule),
+                    "target_host_ids": rule.target_host_ids,
+                    "target_products": rule.target_products,
+                    "shadow_observations": self._shadow_observations(rule.rule_id),
+                }
+                for rule in model.rules
+            ],
+        }
+
+    def promote_rule(self, policy_version: str, rule_id: str, body: object, actor_id: str) -> dict:
+        """规则级发布阶段迁移：shadow → canary → full，降级可一步到位。
+
+        不原地改规则：基于原版本生成一个新的 draft 版本，激活与回滚仍走既有的
+        原子激活 / rollback 流程。晋级一次只能前进一档；shadow → canary 需要足够的
+        影子观测，样本不足必须带 override_reason，且该理由写入迁移记录。
+        """
+        if not isinstance(body, dict) or set(body) - PROMOTE_FIELDS:
+            raise IngestError("invalid_stage_input")
+        stage = body.get("stage")
+        if stage not in ROLLOUT_STAGES:
+            raise IngestError("invalid_stage")
+        reason = body.get("reason")
+        if not isinstance(reason, str) or len(reason.strip()) < 8:
+            raise IngestError("stage_reason_required")
+        model = self.get(policy_version)
+        if model is None:
+            raise IngestError("unknown_policy_version", 404)
+        rule = next((r for r in model.rules if r.rule_id == rule_id), None)
+        if rule is None:
+            raise IngestError("unknown_rule", 404)
+        current = self.rule_stage(rule)
+        if stage == current:
+            raise IngestError("already_at_stage", 409)
+        order = {name: index for index, name in enumerate(ROLLOUT_STAGES)}
+        if order[stage] > order[current] + 1:
+            raise IngestError("stage_skip_not_allowed", 409)
+        changes: dict = {}
+        hosts, products = body.get("target_host_ids"), body.get("target_products")
+        observations = self._shadow_observations(rule_id)
+        override = body.get("override_reason")
+        overridden = False
+        if stage == "canary":
+            if not (hosts or products or rule.target_host_ids or rule.target_products):
+                raise IngestError("canary_scope_required")
+            changes = {"shadow_only": False}
+            if hosts is not None:
+                changes["target_host_ids"] = hosts
+            if products is not None:
+                changes["target_products"] = products
+            if current == "shadow" and observations < MIN_SHADOW_OBSERVATIONS:
+                if not isinstance(override, str) or len(override.strip()) < MIN_OVERRIDE_REASON:
+                    raise IngestError("insufficient_shadow_observations", 409)
+                overridden = True
+        elif stage == "full":
+            changes = {"shadow_only": False, "target_host_ids": None, "target_products": None}
+        else:
+            changes = {"shadow_only": True}
+            if hosts is not None:
+                changes["target_host_ids"] = hosts
+            if products is not None:
+                changes["target_products"] = products
+        updated = PolicyRule.model_validate({**rule.model_dump(mode="json"), **changes})
+        new_version = body.get("new_version") or (
+            f"{policy_version}-{rule_id}-{stage}"[:72] + "-" + uuid.uuid4().hex[:6])
+        if not isinstance(new_version, str) or not (0 < len(new_version) <= 80):
+            raise IngestError("invalid_policy_version")
+        if self.get(new_version) is not None:
+            raise IngestError("policy_version_exists", 409)
+        rules = [updated if r.rule_id == rule_id else r for r in model.rules]
+        draft = PolicyRuleSet.model_validate({
+            "policy_version": new_version, "rules": [r.model_dump(mode="json") for r in rules],
+            "status": PolicyStatus.DRAFT, "created_by": actor_id, "created_at": NOW(),
+        })
+        self.repo.create(draft)
+        detail = {"from_version": policy_version, "rule_id": rule_id, "from_stage": current,
+                  "to_stage": stage, "reason": reason.strip(), "shadow_observations": observations}
+        if overridden:
+            detail["override_reason"] = override.strip()
+        with self.storage._lock, self.storage.connection() as c:
+            self.repo.record_transition(c, "policy_versions", new_version, "draft", "draft", actor_id,
+                                        "rollout_promote" if order[stage] > order[current] else "rollout_demote",
+                                        detail)
+        return {"policy_version": new_version, "rule_id": rule_id, "from_stage": current, "to_stage": stage,
+                "shadow_observations": observations, "overridden": overridden, "status": "draft",
+                "next_step": "activate this draft to take effect; rollback restores the previous version"}
+
+    def _count_redact_hits(self) -> int:
+        with self.storage.connection() as c:
+            return c.execute("SELECT COUNT(*) FROM intents WHERE params_summary LIKE ?",
+                             ('%"redact_matches":%',)).fetchone()[0]
+
     def evaluate(
         self,
         assessment,
@@ -190,6 +320,7 @@ class PolicyService:
             "endpoint_shadow_rate": round(len(items) / total_intents, 6) if total_intents else 0.0,
             "by_product": by_product,
             "endpoint_items": items,
+            "endpoint_redact_hits": self._count_redact_hits(),
             "policy_shadow_decisions": len(policy_shadows),
             "policy_shadow_items": policy_shadows,
         }

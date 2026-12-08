@@ -73,7 +73,13 @@ def flush(config):
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--watch', action='store_true');parser.add_argument('--once', action='store_true');args=parser.parse_args()
     while True:
-        print(json.dumps(flush(load())), flush=True)
+        cfg = load()
+        print(json.dumps(flush(cfg)), flush=True)
+        try:
+            from endpoint.bundle import refresh
+            refresh(cfg)
+        except Exception:
+            pass
         if not args.watch:return
         time.sleep(5)
 

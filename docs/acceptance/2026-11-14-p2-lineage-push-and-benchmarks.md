@@ -55,3 +55,13 @@
   - 单元测试与 API 测试见 `tests/test_p2_shadow_canary.py`（包含在 `./scripts/test.sh` 的 `489 passed in 142.85s` 中）。
   - 主机 b 端侧冒烟实测：`{'directive': '', 'decision': 'not_applicable', 'shadow_would_block': True, 'shadow_matches': [{'pattern_sha256': 'dc86dcaf7ed3', 'rule_id': 'shadow-test'}]}`。
   - **诚实边界**：当前实验环境仅包含单台控制面（主机 a）与单台端侧实验机（主机 b，2C2G），以上验证证明单端侧与多设备/多产品模型测试下规则作用域过滤、非阻断上报与回滚逻辑成立；百台以上生产集群的分批次百分比下发效果尚待企业多节点环境实测。
+
+## 7. 企业化补强（2026-12-08）：Redact / 自保护 / 签名规则包 / 一次性注册码 / 灰度状态机
+
+详见 [企业化设计说明](../ENTERPRISE-DESIGN.md)。本节只记录验收事实。
+
+- 新增 `endpoint/selfprotect.py`、`endpoint/bundle.py`、`endpoint/ed25519_verify.py`（与 `backend/services/ed25519.py` 逐字节相同，测试守护）、`scripts/sign_rule_bundle.py`、`backend/services/rule_bundle_service.py`、`backend/services/enrollment_code_service.py`；扩展 `endpoint/redaction.py`（`apply_redact_rules`）、`endpoint/protocols.py`（`updatedInput`）、`endpoint/hook.py`、`backend/services/policy_service.py`（`rollout_status` / `promote_rule`）、`backend/api/governance.py`、`web/app.js`。
+- 新增测试 `tests/test_p3_enterprise_controls.py`：20 项（含 RFC 8032 向量、规则包篡改/过期/串序/错公钥、控制面发布-拉取-端点刷新闭环、Redact 四种模式、自保护矩阵、灰度门槛与审计、15 分钟一次性注册码签发/换取/防重放/吊销/过期）。
+- `./scripts/test.sh`：硬编码扫描 91 个代码文件、38 个测试文件无问题；`pytest` **509 passed in 172.36s (0:02:52)**。
+- 规则包验签单次约 5.1 ms（Host a 本机 20 次平均）。
+- **未验证**：Redact 的 `updatedInput` 在真实 Claude Code / Qwen Code 上的行为；多节点灰度；规则包密钥轮换。
