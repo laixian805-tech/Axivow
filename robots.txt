@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://laixian805-tech.github.io/Axivow/sitemap.xml

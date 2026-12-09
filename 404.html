@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <script>(function(){var nR=window.requestAnimationFrame.bind(window),nC=window.cancelAnimationFrame.bind(window),q=new Map(),seq=1;window.requestAnimationFrame=function(cb){if(!document.hidden)return nR(cb);var id=1073741824+(seq++);q.set(id,cb);return id;};window.cancelAnimationFrame=function(id){if(q.has(id)){q.delete(id);return;}return nC(id);};document.addEventListener("visibilitychange",function(){if(!document.hidden&&q.size){var cbs=Array.from(q.values());q.clear();for(var i=0;i<cbs.length;i++)nR(cbs[i]);}});})();</script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (function () {
+        try {
+          var params = new URLSearchParams(window.location.search);
+          var lang = params.get('lang');
+          if (lang !== 'en' && lang !== 'zh') lang = localStorage.getItem('axivow-locale');
+          if (lang !== 'en' && lang !== 'zh') {
+            var list =
+              navigator.languages && navigator.languages.length
+                ? navigator.languages
+                : [navigator.language];
+            lang = list.some(function (item) {
+              return String(item).toLowerCase().indexOf('zh') === 0;
+            })
+              ? 'zh'
+              : 'en';
+          }
+          document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+        } catch (error) {
+          // Keep the default Chinese language when storage is unavailable.
+        }
+      })();
+    </script>
+    <title>Axivow — 开源、自托管的 AI 安全平台</title>
+    <meta
+      name="description"
+      content="Axivow 是开源自托管的 AI 安全平台，面向企业 AI 安全治理：统一发现 Agent、Skill、MCP 与 Prompt，覆盖静态安全检测、运行时行为分析与高风险调用实时阻断，所有安全判定与审计数据留存在企业自有环境。"
+    />
+    <link rel="canonical" href="https://laixian805-tech.github.io/Axivow/" />
+    <meta name="theme-color" content="#050a18" />
+
+    <link rel="icon" href="/Axivow/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/Axivow/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/Axivow/apple-touch-icon.png" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Axivow" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:url" content="https://laixian805-tech.github.io/Axivow/" />
+    <meta property="og:title" content="Axivow — 开源、自托管的 AI 安全平台" />
+    <meta
+      property="og:description"
+      content="面向企业 AI 安全治理，统一发现 Agent、Skill、MCP 与 Prompt，覆盖静态安全检测、运行时行为分析与高风险调用实时阻断；开源自托管，安全判定与审计数据留在企业自有环境。"
+    />
+    <meta property="og:image" content="https://laixian805-tech.github.io/Axivow/og.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Axivow 首屏：让 AI 放手去做，让风险止步于前。" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Axivow — 开源、自托管的 AI 安全平台" />
+    <meta
+      name="twitter:description"
+      content="面向企业 AI 安全治理，统一发现 Agent、Skill、MCP 与 Prompt，覆盖静态安全检测、运行时行为分析与高风险调用实时阻断；开源自托管，安全判定与审计数据留在企业自有环境。"
+    />
+    <meta name="twitter:image" content="https://laixian805-tech.github.io/Axivow/og.jpg" />
+    <meta name="twitter:image:alt" content="Axivow 首屏：让 AI 放手去做，让风险止步于前。" />
+
+    <link
+      rel="preload"
+      href="/Axivow/fonts/SpaceGrotesk-400-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/Axivow/fonts/JetBrainsMono-400-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Axivow",
+        "applicationCategory": "SecurityApplication",
+        "operatingSystem": "macOS, Windows, Linux",
+        "description": "开源自托管的 AI 安全平台，保护 AI Agent、Skill、MCP 集成与 Prompt。",
+        "url": "https://laixian805-tech.github.io/Axivow/",
+        "image": "https://laixian805-tech.github.io/Axivow/og.jpg",
+        "codeRepository": "https://github.com/laixian805-tech/Axivow",
+        "sameAs": "https://github.com/laixian805-tech/Axivow",
+        "license": "https://github.com/laixian805-tech/Axivow/blob/main/LICENSE",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
+    <script type="module" crossorigin src="/Axivow/assets/index-DROm6ESJ.js"></script>
+    <link rel="modulepreload" crossorigin href="/Axivow/assets/vendor-7OC5HNn7.js">
+    <link rel="modulepreload" crossorigin href="/Axivow/assets/react-Chx1L_OB.js">
+    <link rel="modulepreload" crossorigin href="/Axivow/assets/gsap-CRfNVWmF.js">
+    <link rel="modulepreload" crossorigin href="/Axivow/assets/motion-C44es1_3.js">
+    <link rel="stylesheet" crossorigin href="/Axivow/assets/index-BFl58N0F.css">
+  </head>
+  <body style="background:#03060f">
+    <a class="skip-link" href="#main">跳到主要内容</a>
+    <noscript>
+      <div style="max-width:720px;margin:72px auto;padding:0 24px;font-family:system-ui,-apple-system,'PingFang SC',sans-serif;line-height:1.7;color:#0b1220">
+        <h1 style="font-size:32px;line-height:1.25">Axivow — 开源自托管的 AI 安全平台</h1>
+        <p>面向企业 AI 安全治理，统一发现 Agent、Skill、MCP 与 Prompt，覆盖静态安全检测、运行时行为分析与高风险调用实时阻断。所有安全判定与审计数据留存在企业自有环境，实现 AI 风险可见、可控、可追溯。</p>
+        <p>
+          <a href="https://github.com/laixian805-tech/Axivow">GitHub 仓库</a> ·
+          <a href="https://github.com/laixian805-tech/Axivow/blob/asgp/deploy/README.md">部署说明</a>
+        </p>
+      </div>
+    </noscript>
+    <div id="root"></div>
+  </body>
+</html>
